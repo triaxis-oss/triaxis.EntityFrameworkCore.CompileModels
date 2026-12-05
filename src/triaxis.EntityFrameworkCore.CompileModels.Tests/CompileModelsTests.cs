@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace triaxis.EntityFrameworkCore.CompileModels.Tests;
 
 public class CompileModelsTests
@@ -33,6 +35,28 @@ public class CompileModelsTests
         using var assembly = new CompiledAssembly(fixture.AssemblyPath);
         Assert.That(assembly.TypeNames, Does.Contain("Fixture.CompiledModels.AlphaContextModel"));
         Assert.That(assembly.TypeNames, Does.Contain("Fixture.CompiledModels.BetaContextModel"));
+    }
+
+    [Test]
+    public void TheSameModelCompilesToTheSameAssembly()
+    {
+        using var fixture = FixtureProject.Create("", "BlogContext");
+        fixture.Build();
+        var first = File.ReadAllBytes(fixture.AssemblyPath);
+
+        fixture.Build("--no-incremental");
+
+        Assert.That(File.ReadAllBytes(fixture.AssemblyPath), Is.EqualTo(first));
+    }
+
+    [Test]
+    public void EachContextGetsItsOwnModelId()
+    {
+        using var fixture = FixtureProject.Create("", "AlphaContext", "BetaContext");
+        fixture.Build();
+
+        var ids = fixture.GeneratedSources.SelectMany(source => Regex.Matches(source, """modelId: new Guid\("([^"]+)"\)""").Select(m => m.Groups[1].Value)).ToList();
+        Assert.That(ids, Has.Count.EqualTo(2).And.Unique);
     }
 
     [Test]

@@ -22,6 +22,10 @@ sealed class FixtureProject : IDisposable
 
     public string AssemblyPath => Path.Combine(_directory, "bin", "Debug", TargetFramework, $"{Name}.dll");
 
+    public IEnumerable<string> GeneratedSources
+        => Directory.EnumerateFiles(Path.Combine(_directory, "obj", "Debug", TargetFramework, "EFCompiledModel"), "*.cs", SearchOption.AllDirectories)
+            .Select(File.ReadAllText);
+
     /// <param name="projectFragment">Extra MSBuild elements for the fixture's project file.</param>
     /// <param name="contexts">Names of the context classes to generate.</param>
     public static FixtureProject Create(string projectFragment, params string[] contexts)
