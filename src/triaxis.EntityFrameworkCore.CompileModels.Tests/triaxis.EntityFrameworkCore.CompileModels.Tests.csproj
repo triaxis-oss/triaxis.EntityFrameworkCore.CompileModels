@@ -31,18 +31,21 @@
   <!--
     The tests build throwaway projects against the real package, so the package has to exist before
     they run, and the projects they generate have to know where to find it. Its version is derived
-    from the MSBuild logic it ships: unchanged logic keeps the version, so NuGet's cached extraction
-    stays valid, and changed logic gets a version NuGet has never seen and therefore cannot serve
-    from an earlier run.
+    from the files it ships: unchanged ones keep the version, so NuGet's cached extraction stays
+    valid, and changed ones get a version NuGet has never seen and therefore cannot serve from an
+    earlier run.
   -->
   <Target Name="PackPackageUnderTest" BeforeTargets="GetAssemblyAttributes">
+    <MSBuild Projects="../$(PackageUnderTest)/$(PackageUnderTest).csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_PackageUnderTestInput" />
+    </MSBuild>
     <ItemGroup>
       <_PackageUnderTestInput Include="../$(PackageUnderTest)/build/**" />
     </ItemGroup>
-    <ReadLinesFromFile File="%(_PackageUnderTestInput.FullPath)">
-      <Output TaskParameter="Lines" ItemName="_PackageUnderTestLine" />
-    </ReadLinesFromFile>
-    <Hash ItemsToHash="@(_PackageUnderTestInput);@(_PackageUnderTestLine)">
+    <GetFileHash Files="@(_PackageUnderTestInput)">
+      <Output TaskParameter="Items" ItemName="_PackageUnderTestFile" />
+    </GetFileHash>
+    <Hash ItemsToHash="@(_PackageUnderTestFile->'%(Filename)%(Extension)=%(FileHash)')">
       <Output TaskParameter="HashResult" PropertyName="_PackageUnderTestHash" />
     </Hash>
     <PropertyGroup>
