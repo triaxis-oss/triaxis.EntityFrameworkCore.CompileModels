@@ -1,4 +1,7 @@
 using System.Collections;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore.Design;
 
 // Asks EF Core to generate a compiled model. The work is EF's own; what this adds is a process to
@@ -41,9 +44,24 @@ _ = new OperationExecutor.OptimizeContext(executor, result, new Hashtable
 
 if (result.ErrorType is null)
 {
+    DeriveModelIds(options["--output-dir"]);
     return 0;
 }
 
 Console.Error.WriteLine($"{result.ErrorType}: {result.ErrorMessage}");
 Console.Error.WriteLine(result.ErrorStackTrace);
 return 1;
+
+// EF writes a random model id; each must still differ per context, as its value-generator cache is keyed on it.
+static void DeriveModelIds(string directory)
+{
+    var modelId = new Regex("""modelId: new Guid\("[0-9a-fA-F-]{36}"\)""");
+    foreach (var path in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+    {
+        var text = File.ReadAllText(path);
+        if (!modelId.IsMatch(text)) { continue; }
+        // The file names its context; its line endings are Environment.NewLine, which differs on Windows.
+        var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(modelId.Replace(text, "").ReplaceLineEndings("\n"))).AsSpan(0, 16));
+        File.WriteAllText(path, modelId.Replace(text, $"modelId: new Guid(\"{id}\")"));
+    }
+}
